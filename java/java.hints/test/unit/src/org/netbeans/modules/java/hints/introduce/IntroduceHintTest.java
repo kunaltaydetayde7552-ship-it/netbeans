@@ -2699,6 +2699,34 @@ public class IntroduceHintTest extends NbTestCase {
                        2, 1);
     }
 
+    public void testNoIntroduceMethodForTryResource() throws Exception {
+        sourceLevel = "17";
+        int[] span = new int[2];
+        String code = TestUtilities.detectOffsets("""
+                package test;
+                public class Test {
+                    static final class Holder implements AutoCloseable {
+                        static final Holder resource = new Holder();
+                        public void close() {}
+                    }
+                    public static void test() throws Exception {
+                        try (|Holder.resource|) {
+                        }
+                    }
+                }
+                """, span);
+        prepareTest(code);
+
+        List<ErrorDescription> errors = IntroduceHint.computeError(info, span[0], span[1],
+                new EnumMap<IntroduceKind, String>(IntroduceKind.class), new AtomicBoolean());
+
+        assertEquals(errors.toString(), 1, errors.size());
+        for (Fix fix : errors.get(0).getFixes().getFixes()) {
+            assertFalse("Introduce Method must not be offered for a try-with-resources variable reference: " + fix,
+                        fix.toString().contains("CREATE_METHOD"));
+        }
+    }
+
     public void testYield1() throws Exception {
         sourceLevel = "17";
         performFixTest("""

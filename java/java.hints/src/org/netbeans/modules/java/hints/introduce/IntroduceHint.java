@@ -32,6 +32,7 @@ import com.sun.source.tree.StatementTree;
 import com.sun.source.tree.Tree;
 import com.sun.source.tree.Tree.Kind;
 import com.sun.source.tree.TypeParameterTree;
+import com.sun.source.tree.TryTree;
 import com.sun.source.tree.VariableTree;
 import com.sun.source.util.TreePath;
 import org.netbeans.api.java.source.support.ErrorAwareTreePathScanner;
@@ -233,6 +234,16 @@ public class IntroduceHint implements CancellableTask<CompilationInfo> {
             return;
         }
         TreePathHandle h = TreePathHandle.create(resolved, info);
+        boolean isTryResource = false;
+        TreePath parentPath = resolved.getParentPath();
+        if (parentPath != null && parentPath.getLeaf() instanceof TryTree) {
+            for (Tree resource : ((TryTree) parentPath.getLeaf()).getResources()) {
+                if (resource == resolved.getLeaf()) {
+                    isTryResource = true;
+                    break;
+                }
+            }
+        }
         TreePath method   = TreeUtils.findMethod(resolved);
         boolean variableRewrite = resolved.getLeaf().getKind() == Kind.VARIABLE;
         TreePath value = !variableRewrite ? resolved : new TreePath(resolved, ((VariableTree) resolved.getLeaf()).getInitializer());
@@ -291,7 +302,7 @@ public class IntroduceHint implements CancellableTask<CompilationInfo> {
                         statik, allowFinalInCurrentMethod, end, !variableRewrite, TreePathHandle.create(pathToClass, info));
             }
 
-            if (!variableRewrite) {
+            if (!variableRewrite && !isTryResource) {
                 //introduce method based on expression:
                 Map<TypeMirror, TreePathHandle> typeVar2Def = new HashMap<TypeMirror, TreePathHandle>();
                 List<TreePathHandle> typeVars = new LinkedList<TreePathHandle>();
